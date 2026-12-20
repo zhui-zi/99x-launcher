@@ -1,8 +1,5 @@
-node_modules/
-dist/
-dist-electron/
-release/
-*.log
+/target
+/release
+Cargo.lock
 *.bak
 .DS_Store
-Thumbs.db
