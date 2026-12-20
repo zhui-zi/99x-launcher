@@ -126,6 +126,7 @@ pub struct LauncherApp {
     pub cleaner_search_input: Entity<InputState>,
     pub cs2_path_input: Entity<InputState>,
     pub steam_path_input: Entity<InputState>,
+    pub extra_launch_args_input: Entity<InputState>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -141,6 +142,7 @@ impl LauncherApp {
             data.settings.cs2_path.is_empty() || data.settings.steam_path.is_empty();
         let cs2_path_init = data.settings.cs2_path.clone();
         let steam_path_init = data.settings.steam_path.clone();
+        let extra_args_init = data.settings.extra_launch_args.clone();
 
         backend.startup_preload();
         backend.check_update(true);
@@ -169,6 +171,11 @@ impl LauncherApp {
                 .placeholder("例如 C:\\Program Files (x86)\\Steam")
                 .default_value(steam_path_init)
         });
+        let extra_launch_args_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("例如 -novid -console（留空即可）")
+                .default_value(extra_args_init)
+        });
 
         let add_modal_state = AddServerModalState::new(window, cx);
         let cfg_state = CfgManagerState::new(initial_comm, window, cx);
@@ -188,6 +195,18 @@ impl LauncherApp {
                 }
             }));
         }
+        subscriptions.push(cx.subscribe(
+            &extra_launch_args_input,
+            |this, input, ev: &InputEvent, cx| {
+                if matches!(ev, InputEvent::Change | InputEvent::Blur) {
+                    let val = input.read(cx).value().to_string();
+                    if this.data.settings.extra_launch_args != val {
+                        this.data.settings.extra_launch_args = val;
+                        this.save_data();
+                    }
+                }
+            },
+        ));
 
         let hwnd_raw = extract_window_hwnd(window);
         let is_quitting = Arc::new(AtomicBool::new(false));
@@ -273,6 +292,7 @@ impl LauncherApp {
             cleaner_search_input,
             cs2_path_input,
             steam_path_input,
+            extra_launch_args_input,
             _subscriptions: subscriptions,
         };
 
@@ -390,10 +410,11 @@ impl LauncherApp {
             community: srv.community,
         });
         let s = &self.data.settings;
+        let mode = game::effective_launch_mode(s.launch_mode, srv.community);
         match game::connect_to_server(
             &srv.ip,
             srv.port,
-            s.launch_mode,
+            mode,
             s.region_flag,
             &s.extra_launch_args,
         ) {
@@ -1098,11 +1119,28 @@ impl LauncherApp {
                     ),
                     LogKind::Success,
                 );
+                let community = self
+                    .auto_join
+                    .tasks
+                    .get(&server_id)
+                    .map(|t| t.server.community)
+                    .unwrap_or_else(|| {
+                        if server_id.starts_with("zed_") {
+                            ServerCommunity::Zed
+                        } else if server_id.starts_with("fys_") {
+                            ServerCommunity::Fys
+                        } else if server_id.starts_with("exg_") {
+                            ServerCommunity::Exg
+                        } else {
+                            self.data.settings.active_community.into()
+                        }
+                    });
                 let s = &self.data.settings;
+                let mode = game::effective_launch_mode(s.launch_mode, community);
                 let _ = game::connect_to_server(
                     &ip,
                     port,
-                    s.launch_mode,
+                    mode,
                     s.region_flag,
                     &s.extra_launch_args,
                 );
@@ -1118,7 +1156,7 @@ impl LauncherApp {
                 self.last_joined_server = Some(LastJoinedServer {
                     server_id,
                     server_name,
-                    community: self.data.settings.active_community.into(),
+                    community,
                 });
             }
             AutoJoinEvent::Verify(v) => {

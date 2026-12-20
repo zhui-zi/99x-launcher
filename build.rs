@@ -9,6 +9,9 @@ fn main() {
             println!("cargo:rustc-link-arg=-Wl,--stack,8388608");
         }
 
+        println!("cargo:rerun-if-changed=assets/icon.ico");
+        println!("cargo:rerun-if-env-changed=PATH");
+
         let mut res = winresource::WindowsResource::new();
         if std::path::Path::new("assets/icon.ico").exists() {
             res.set_icon("assets/icon.ico");

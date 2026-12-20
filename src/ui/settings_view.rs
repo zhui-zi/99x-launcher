@@ -14,7 +14,7 @@ use gpui_kit::{
     prelude::FluentBuilder as _, px,
 };
 
-use crate::models::{CloseBehavior, ThemeMode};
+use crate::models::{CloseBehavior, LaunchMode, RegionFlag, ThemeMode};
 use crate::services::{sound, updater};
 use crate::ui::LauncherApp;
 use crate::ui::theme::apply_theme_mode;
@@ -36,6 +36,15 @@ pub fn render_settings_view(
         0
     } else {
         1
+    };
+    let launch_mode_idx = match s.launch_mode {
+        LaunchMode::SteamRungameid => 0,
+        LaunchMode::SteamConnect => 1,
+    };
+    let region_flag_idx = match s.region_flag {
+        RegionFlag::Worldwide => 0,
+        RegionFlag::Perfectworld => 1,
+        RegionFlag::None => 2,
     };
 
     let refresh_options: [(u32, &str); 5] = [
@@ -201,7 +210,70 @@ pub fn render_settings_view(
                             ),
                     ),
                 )
-                // Section 2: Appearance & Refresh
+                // Section 2: Launch Protocol & Args
+                .child(
+                    settings_card(
+                        "进服连接协议与启动参数",
+                        "推荐使用 rungameid/730 协议，显式指定 CS2 AppID 避免「服务器指定的 app id 无效」报错",
+                        &theme,
+                    )
+                    .child(
+                        setting_row(
+                            "连接协议模式",
+                            "ZED 社区服始终自动使用 rungameid/730（与 ZED 官网一致）",
+                            TabBar::new("settings_launch_mode_tabs")
+                                .segmented()
+                                .selected_index(launch_mode_idx)
+                                .on_click(cx.listener(|this, idx: &usize, _, cx| {
+                                    this.data.settings.launch_mode = if *idx == 0 {
+                                        LaunchMode::SteamRungameid
+                                    } else {
+                                        LaunchMode::SteamConnect
+                                    };
+                                    this.save_data();
+                                    cx.notify();
+                                }))
+                                .child(Tab::new().label("rungameid/730（推荐）"))
+                                .child(Tab::new().label("steam://connect")),
+                            &theme,
+                        ),
+                    )
+                    .child(
+                        setting_row(
+                            "区服启动参数",
+                            "仅在 CS2 未运行时随 rungameid/730 附加（-worldwide 可防地图错误 15）",
+                            TabBar::new("settings_region_flag_tabs")
+                                .segmented()
+                                .selected_index(region_flag_idx)
+                                .on_click(cx.listener(|this, idx: &usize, _, cx| {
+                                    this.data.settings.region_flag = match *idx {
+                                        0 => RegionFlag::Worldwide,
+                                        1 => RegionFlag::Perfectworld,
+                                        _ => RegionFlag::None,
+                                    };
+                                    this.save_data();
+                                    cx.notify();
+                                }))
+                                .child(Tab::new().label("-worldwide"))
+                                .child(Tab::new().label("-perfectworld"))
+                                .child(Tab::new().label("不附加")),
+                            &theme,
+                        ),
+                    )
+                    .child(
+                        v_flex()
+                            .gap_1p5()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(gpui_kit::FontWeight::MEDIUM)
+                                    .text_color(theme.foreground)
+                                    .child("额外启动参数（可选，仅冷启动时附加）"),
+                            )
+                            .child(Input::new(&app.extra_launch_args_input)),
+                    ),
+                )
+                // Section 3: Appearance & Refresh
                 .child(
                     settings_card(
                         "外观与刷新行为",

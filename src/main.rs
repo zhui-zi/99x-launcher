@@ -106,7 +106,10 @@ mod tests {
         build_map_lookup_index, normalize_map_base_name, resolve_map_meta,
     };
     use crate::data::{CFG_PRESETS, MAP_FALLBACK_DICT};
-    use crate::models::{CfgProfileId, DifficultyLevel, PersistedData};
+    use crate::models::{
+        CfgProfileId, DifficultyLevel, LaunchMode, PersistedData, RegionFlag, ServerCommunity,
+    };
+    use crate::services::game::{build_connect_url, effective_launch_mode};
     use crate::ui::add_server_modal::parse_server_address;
 
     #[test]
@@ -208,5 +211,39 @@ mod tests {
         assert_eq!(parsed.favorites, vec!["exg_cs2ze1"]);
         assert_eq!(parsed.watched_map_keywords, vec!["ffxiv"]);
         assert_eq!(parsed.settings.auto_refresh_interval_sec, 5);
+    }
+
+    #[test]
+    fn zed_connect_url_uses_rungameid_730() {
+        assert_eq!(
+            effective_launch_mode(LaunchMode::SteamConnect, ServerCommunity::Zed),
+            LaunchMode::SteamRungameid
+        );
+        assert_eq!(
+            effective_launch_mode(LaunchMode::SteamConnect, ServerCommunity::Exg),
+            LaunchMode::SteamConnect
+        );
+        assert_eq!(
+            build_connect_url(
+                "110.42.9.22",
+                27015,
+                LaunchMode::SteamRungameid,
+                RegionFlag::Worldwide,
+                "-novid",
+                true
+            ),
+            "steam://rungameid/730//+connect%20110.42.9.22:27015"
+        );
+        assert_eq!(
+            build_connect_url(
+                "110.42.9.22",
+                27015,
+                LaunchMode::SteamRungameid,
+                RegionFlag::Worldwide,
+                "-novid",
+                false
+            ),
+            "steam://rungameid/730//-worldwide%20-novid%20+connect%20110.42.9.22:27015"
+        );
     }
 }

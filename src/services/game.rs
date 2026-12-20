@@ -3,7 +3,7 @@ use std::process::Command;
 
 use serde_json::Value;
 
-use crate::models::{LaunchMode, RegionFlag};
+use crate::models::{LaunchMode, RegionFlag, ServerCommunity};
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -147,7 +147,15 @@ fn percent_encode_args(input: &str) -> String {
     let mut out = String::with_capacity(input.len() * 2);
     for b in input.bytes() {
         match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+            b'A'..=b'Z'
+            | b'a'..=b'z'
+            | b'0'..=b'9'
+            | b'-'
+            | b'_'
+            | b'.'
+            | b'~'
+            | b'+'
+            | b':' => {
                 out.push(b as char);
             }
             _ => {
@@ -158,26 +166,40 @@ fn percent_encode_args(input: &str) -> String {
     out
 }
 
-pub fn connect_to_server(
+/// Resolve the effective Steam launch protocol for a given community.
+/// ZED's CS2 nodes often trigger Steam's "invalid app id specified by server" error on
+/// `steam://connect/` when Steam's legacy GameInfoDialog A2S probe fails; ZED's official portal
+/// uses `steam://rungameid/730//+connect%20...` to specify AppID 730 explicitly.
+pub fn effective_launch_mode(configured: LaunchMode, community: ServerCommunity) -> LaunchMode {
+    match community {
+        ServerCommunity::Zed => LaunchMode::SteamRungameid,
+        _ => configured,
+    }
+}
+
+pub fn build_connect_url(
     ip: &str,
     port: u16,
     launch_mode: LaunchMode,
     region_flag: RegionFlag,
     extra_launch_args: &str,
-) -> Result<String, String> {
+    cs2_running: bool,
+) -> String {
     let addr = format!("{ip}:{port}");
-    let url = match launch_mode {
+    match launch_mode {
         LaunchMode::SteamConnect => format!("steam://connect/{addr}"),
         LaunchMode::SteamRungameid => {
             let mut args: Vec<String> = Vec::new();
-            match region_flag {
-                RegionFlag::Worldwide => args.push("-worldwide".to_string()),
-                RegionFlag::Perfectworld => args.push("-perfectworld".to_string()),
-                RegionFlag::None => {}
-            }
-            let extra = extra_launch_args.trim();
-            if !extra.is_empty() {
-                args.push(extra.to_string());
+            if !cs2_running {
+                match region_flag {
+                    RegionFlag::Worldwide => args.push("-worldwide".to_string()),
+                    RegionFlag::Perfectworld => args.push("-perfectworld".to_string()),
+                    RegionFlag::None => {}
+                }
+                let extra = extra_launch_args.trim();
+                if !extra.is_empty() {
+                    args.push(extra.to_string());
+                }
             }
             args.push(format!("+connect {addr}"));
             format!(
@@ -185,7 +207,29 @@ pub fn connect_to_server(
                 percent_encode_args(&args.join(" "))
             )
         }
+    }
+}
+
+pub fn connect_to_server(
+    ip: &str,
+    port: u16,
+    launch_mode: LaunchMode,
+    region_flag: RegionFlag,
+    extra_launch_args: &str,
+) -> Result<String, String> {
+    let cs2_running = if launch_mode == LaunchMode::SteamRungameid {
+        is_cs2_running()
+    } else {
+        false
     };
+    let url = build_connect_url(
+        ip,
+        port,
+        launch_mode,
+        region_flag,
+        extra_launch_args,
+        cs2_running,
+    );
 
     open::that(&url)
         .map(|_| url)

@@ -157,8 +157,8 @@ pub enum ViewMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum LaunchMode {
-    #[default]
     SteamConnect,
+    #[default]
     SteamRungameid,
 }
 
@@ -397,7 +397,7 @@ impl Default for LauncherSettings {
             view_mode: ViewMode::Card,
             cs2_path: String::new(),
             steam_path: String::new(),
-            launch_mode: LaunchMode::SteamConnect,
+            launch_mode: LaunchMode::SteamRungameid,
             region_flag: RegionFlag::Worldwide,
             extra_launch_args: String::new(),
             sound_volume: 0.85,
