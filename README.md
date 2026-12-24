@@ -29,4 +29,4 @@ cargo build --release    # Build standalone target/release/99x-launcher.exe
 
 ## License
 
-Licensed under the [MIT License](LICENSE).
+Licensed under [MITNC-1.0](LICENSE).

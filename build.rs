@@ -18,7 +18,7 @@ fn main() {
         }
         res.set("ProductName", "99x launcher");
         res.set("FileDescription", "99x launcher - CS2 Community Server Launcher");
-        res.set("LegalCopyright", "MIT License");
+        res.set("LegalCopyright", "Copyright (c) 2026 Keita, MITNC-1.0");
         if let Err(err) = res.compile() {
             println!("cargo:warning=winresource compile skipped: {err}");
         }

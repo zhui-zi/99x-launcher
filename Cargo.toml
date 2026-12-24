@@ -3,7 +3,7 @@ name = "cs2launcher"
 version = "2.0.1"
 edition = "2024"
 description = "99x launcher — Native Rust + GPUI Kit CS2 Community Server Launcher (EXG / ZED / FYS)"
-license = "MIT"
+license-file = "LICENSE"
 build = "build.rs"
 
 [[bin]]
